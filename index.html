@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>손발이 바쁜 버블 팝!</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- 상단 HUD -->
+    <header id="hud" class="hidden">
+      <div class="hud-card p1-card">
+        <span id="score-label-1" class="hud-label">SCORE</span>
+        <span id="score-val" class="hud-value">0</span>
+      </div>
+
+      <div class="timer-wrapper">
+        <div class="timer-top">
+          <div class="badge-group">
+            <span id="level-badge" class="level-badge">LV.1</span>
+            <span id="phase-badge" class="phase-badge">WARM UP</span>
+          </div>
+          <span id="timer-val" class="timer-val">60</span>
+        </div>
+        <div class="timer-bar-bg">
+          <div id="timer-bar-fill" class="timer-bar-fill"></div>
+        </div>
+      </div>
+
+      <div id="combo-card" class="hud-card combo-card">
+        <span class="hud-label">COMBO</span>
+        <span id="combo-val" class="hud-value">x0</span>
+      </div>
+
+      <div id="p2-card" class="hud-card p2-card hidden">
+        <span class="hud-label">2P SCORE</span>
+        <span id="score2-val" class="hud-value">0</span>
+      </div>
+
+      <button id="btn-mirror-hud" class="mirror-btn" type="button" title="카메라 좌우 반전 전환">
+        🪞 반전 ON
+      </button>
+    </header>
+
+    <!-- 게임 캔버스 영역 -->
+    <main id="stage-container">
+      <video id="webcam" autoplay playsinline muted></video>
+      <canvas id="game-canvas"></canvas>
+      <div id="fever-border" class="hidden"></div>
+      <div id="countdown-overlay" class="countdown-overlay hidden">
+        <span id="countdown-text" class="countdown-text">3</span>
+      </div>
+      <div id="reaction-sticker" class="reaction-sticker hidden">
+        <img id="reaction-img" alt="고양이 리액션" />
+      </div>
+
+      <!-- 시작 오버레이 -->
+      <section id="start-screen" class="overlay start-overlay">
+        <div class="bg-bubbles" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <div class="panel">
+          <div class="badge-pill">🐾 60초 전신 모션 아케이드</div>
+          <h1 class="game-title">
+            <span class="title-sub">손발이 바쁜</span>
+            <span class="title-main">버블 <em>팝!</em></span>
+          </h1>
+          <p class="subtitle">
+            카메라 앞에서 몸을 움직여 반짝이는 비눗방울을 터뜨리세요!<br />
+            <strong>손</strong>과 <strong>발</strong>을 정확히 구분해야 콤보가 이어집니다.
+          </p>
+
+          <div class="guide-grid">
+            <div class="guide-item hand">
+              <div class="icon"><img data-icon="hand" alt="손 방울" /></div>
+              <div>
+                <strong>손 방울 (민트)</strong>
+                <p>화면 위쪽 · 손으로만 터짐 (+10)</p>
+              </div>
+            </div>
+            <div class="guide-item foot">
+              <div class="icon"><img data-icon="foot" alt="발 방울" /></div>
+              <div>
+                <strong>발 방울 (오렌지)</strong>
+                <p>화면 아래쪽 · 발로만 터짐 (+15)</p>
+              </div>
+            </div>
+            <div class="guide-item gold">
+              <div class="icon"><img data-icon="gold" alt="황금 방울" /></div>
+              <div>
+                <strong>황금 방울</strong>
+                <p>아무 부위나 OK (+50점 &amp; +3초)</p>
+              </div>
+            </div>
+            <div class="guide-item bomb">
+              <div class="icon"><img data-icon="bomb" alt="가시 폭탄" /></div>
+              <div>
+                <strong>가시 폭탄</strong>
+                <p>피하세요! 닿으면 -30점</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="level-section">
+            <div class="level-header">
+              <span>플레이 인원 &amp; 모드</span>
+              <span id="pmode-desc" class="level-desc">혼자서 60초 최고 점수 도전!</span>
+            </div>
+            <div id="pmode-selector" class="pmode-selector">
+              <button type="button" class="pmode-btn active" data-pmode="1p">👤 1인 플레이</button>
+              <button type="button" class="pmode-btn" data-pmode="coop">🤝 2인 협동</button>
+              <button type="button" class="pmode-btn" data-pmode="battle">⚔️ 2인 배틀</button>
+            </div>
+          </div>
+
+          <div class="level-section">
+            <div class="level-header">
+              <span>난이도 선택 (총 5단계)</span>
+              <span id="level-desc" class="level-desc">LV.1 입문 · 목표 250점</span>
+            </div>
+            <div id="level-selector" class="level-selector">
+              <button type="button" class="lvl-btn active" data-level="1">LV.1</button>
+              <button type="button" class="lvl-btn" data-level="2">LV.2</button>
+              <button type="button" class="lvl-btn" data-level="3">LV.3</button>
+              <button type="button" class="lvl-btn" data-level="4">LV.4</button>
+              <button type="button" class="lvl-btn" data-level="5">LV.5</button>
+            </div>
+          </div>
+
+          <div class="tip-box">
+            💡 <strong>플레이 팁:</strong> 카메라에서 <strong>2~3m 정도 떨어져</strong> 머리부터 발끝까지 전신이 나오게 서면 가장 잘 인식됩니다.
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-start-cam" class="btn primary">📷 웹캠으로 게임 시작</button>
+            <button id="btn-start-mouse" class="btn secondary">🖱️ 마우스로 체험하기</button>
+            <button id="btn-open-custom" class="btn accent">🎨 비눗방울 커스텀</button>
+            <button id="btn-mirror-start" class="btn secondary" type="button">🪞 좌우 반전: ON</button>
+          </div>
+          <p id="status-msg" class="status-msg"></p>
+          <div class="credit-tag">Made by 하모쌤</div>
+        </div>
+      </section>
+
+      <!-- 비눗방울 커스텀 모달 -->
+      <section id="custom-modal" class="overlay hidden">
+        <div class="panel custom-panel">
+          <div class="custom-top">
+            <h2>🎨 비눗방울 커스텀</h2>
+            <button id="btn-close-custom" class="close-btn" type="button">✕</button>
+          </div>
+
+          <div class="custom-group">
+            <label>1. 비눗방울 테마</label>
+            <div class="chip-row" data-group="theme">
+              <button type="button" class="chip active" data-val="rainbow">🌈 기본 무지개</button>
+              <button type="button" class="chip" data-val="neon">⚡ 네온 사이버</button>
+              <button type="button" class="chip" data-val="pastel">🍬 파스텔 캔디</button>
+              <button type="button" class="chip" data-val="luxury">✨ 골드 럭셔리</button>
+            </div>
+          </div>
+
+          <div class="custom-group">
+            <label>2. 비눗방울 크기</label>
+            <div class="chip-row" data-group="size">
+              <button type="button" class="chip" data-val="small">작게 (고수용)</button>
+              <button type="button" class="chip active" data-val="normal">보통 (기본)</button>
+              <button type="button" class="chip" data-val="large">크게 (쉬움)</button>
+            </div>
+          </div>
+
+          <div class="custom-group">
+            <label>3. 손 · 발 아이콘 세트</label>
+            <div class="chip-row" data-group="iconPack">
+              <button type="button" class="chip active" data-val="default">✋ 기본 손/발</button>
+              <button type="button" class="chip" data-val="boxing">🥊 복싱 &amp; 슈즈</button>
+              <button type="button" class="chip" data-val="cute">🐾 고양이 젤리</button>
+            </div>
+          </div>
+
+          <div class="custom-group">
+            <label>4. 내 이미지 업로드 (스티커처럼 방울 안에 넣기)</label>
+            <div class="upload-row">
+              <label class="upload-btn">
+                ✋ 손 방울 이미지 선택
+                <input type="file" id="upload-hand" accept="image/*" hidden />
+              </label>
+              <label class="upload-btn">
+                🦶 발 방울 이미지 선택
+                <input type="file" id="upload-foot" accept="image/*" hidden />
+              </label>
+              <button type="button" id="btn-reset-images" class="chip danger">초기화</button>
+            </div>
+            <p id="upload-status" class="upload-status">업로드된 이미지 없음 (선택 사항)</p>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-save-custom" type="button" class="btn primary">완료 (적용하기)</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 결과 오버레이 -->
+      <section id="result-screen" class="overlay hidden">
+        <div class="panel result-panel">
+          <div class="badge-pill">TIME UP!</div>
+          <div class="result-hero">
+            <img id="result-sticker" class="result-sticker" src="assets/stickers/cat_great.png" alt="결과 스티커" />
+            <div id="rank-badge" class="rank-badge">S</div>
+          </div>
+          <h2 id="result-title">환상적인 몸놀림!</h2>
+
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span>최종 점수</span>
+              <strong id="res-score">0</strong>
+            </div>
+            <div class="stat-box">
+              <span>최대 콤보</span>
+              <strong id="res-combo">0</strong>
+            </div>
+            <div class="stat-box">
+              <span>✋ 손 / 🦶 발</span>
+              <strong id="res-counts">0 / 0</strong>
+            </div>
+            <div class="stat-box">
+              <span>추정 소모 칼로리</span>
+              <strong id="res-kcal">0 kcal</strong>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="btn-next-level" class="btn primary hidden">➡️ 다음 레벨 도전</button>
+            <button id="btn-restart" class="btn primary">🔄 다시 플레이</button>
+            <button id="btn-home" class="btn secondary">🏠 처음으로</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="game.js"></script>
+</body>
+</html>
