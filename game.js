@@ -99,6 +99,8 @@ const btnStartCam = document.getElementById("btn-start-cam");
 const btnStartMouse = document.getElementById("btn-start-mouse");
 const btnMirrorStart = document.getElementById("btn-mirror-start");
 const btnMirrorHud = document.getElementById("btn-mirror-hud");
+const btnBgmStart = document.getElementById("btn-bgm-start");
+const btnBgmHud = document.getElementById("btn-bgm-hud");
 const btnOpenCustom = document.getElementById("btn-open-custom");
 const btnCloseCustom = document.getElementById("btn-close-custom");
 const btnSaveCustom = document.getElementById("btn-save-custom");
@@ -304,6 +306,84 @@ class SoundFX {
 
 const sfx = new SoundFX();
 
+// BGM 플레이어 (일반: 2곡 랜덤 번갈아 재생 / 대결 모드: battle.mp3)
+const BGM_TRACKS = ["assets/bgm/bgm1.mp3", "assets/bgm/bgm2.mp3"];
+const BATTLE_BGM = "assets/bgm/battle.mp3";
+const bgmAudio = new Audio();
+bgmAudio.volume = 0.38;
+let bgmEnabled = true;
+let bgmContext = "normal"; // "normal" | "battle"
+let currentBgmIdx = Math.floor(Math.random() * BGM_TRACKS.length);
+let bgmStarted = false;
+
+function playNextBgm(forceNext = false) {
+  if (!bgmEnabled) return;
+  if (bgmContext === "battle") {
+    if (!bgmAudio.src.endsWith(BATTLE_BGM)) {
+      bgmAudio.src = BATTLE_BGM;
+    }
+    bgmAudio.loop = true;
+  } else {
+    bgmAudio.loop = false;
+    if (forceNext || !bgmAudio.src || bgmAudio.src.endsWith(BATTLE_BGM)) {
+      if (BGM_TRACKS.length > 1) {
+        let nextIdx = Math.floor(Math.random() * BGM_TRACKS.length);
+        if (nextIdx === currentBgmIdx) {
+          nextIdx = (currentBgmIdx + 1) % BGM_TRACKS.length;
+        }
+        currentBgmIdx = nextIdx;
+      }
+      bgmAudio.src = BGM_TRACKS[currentBgmIdx];
+    }
+  }
+  bgmAudio.play().then(() => {
+    bgmStarted = true;
+  }).catch(() => {
+    // 브라우저 자동재생 정책으로 차단된 경우 첫 클릭 시 재생됨
+  });
+}
+
+function setBgmContext(ctxMode) {
+  const changed = bgmContext !== ctxMode;
+  bgmContext = ctxMode;
+  if (bgmEnabled && (changed || bgmAudio.paused)) {
+    playNextBgm(changed);
+  }
+}
+
+bgmAudio.addEventListener("ended", () => {
+  if (bgmContext === "normal") playNextBgm(true);
+});
+
+function toggleBgm() {
+  bgmEnabled = !bgmEnabled;
+  if (btnBgmStart) btnBgmStart.textContent = `🔊 BGM: ${bgmEnabled ? "ON" : "OFF"}`;
+  if (btnBgmHud) {
+    btnBgmHud.textContent = bgmEnabled ? "🔊 BGM ON" : "🔇 BGM OFF";
+    btnBgmHud.classList.toggle("off", !bgmEnabled);
+  }
+  if (bgmEnabled) {
+    playNextBgm(false);
+  } else {
+    bgmAudio.pause();
+  }
+}
+
+btnBgmStart?.addEventListener("click", toggleBgm);
+btnBgmHud?.addEventListener("click", toggleBgm);
+
+// 페이지 첫 클릭/터치 시 BGM 자동 시작
+const unlockBgmOnce = () => {
+  if (bgmEnabled && !bgmStarted) {
+    playNextBgm(false);
+  }
+  window.removeEventListener("pointerdown", unlockBgmOnce);
+  window.removeEventListener("keydown", unlockBgmOnce);
+};
+window.addEventListener("pointerdown", unlockBgmOnce);
+window.addEventListener("keydown", unlockBgmOnce);
+playNextBgm(false);
+
 // 상태
 let poseLandmarker = null;
 let mode = "webcam"; // "webcam" | "mouse"
@@ -473,6 +553,7 @@ function stopWebcam() {
 function startGame(selectedMode) {
   mode = selectedMode;
   sfx.init();
+  setBgmContext(playerMode === "battle" ? "battle" : "normal");
 
   timeLeft = GAME_DURATION;
   countdownLeft = 3.5;
@@ -558,6 +639,7 @@ btnHome.addEventListener("click", () => {
   hudEl.classList.add("hidden");
   resultScreen.classList.add("hidden");
   selectLevel(currentLevel);
+  setBgmContext("normal");
   startScreen.classList.remove("hidden");
 });
 
